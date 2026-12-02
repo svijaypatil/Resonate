@@ -1,206 +1,272 @@
 # RESONATE
 
 ![Next JS](https://img.shields.io/badge/Next-black?style=for-the-badge&logo=next.js&logoColor=white)
-![NodeJS](https://img.shields.io/badge/node.js-6DA55F?style=for-the-badge&logo=node.js&logoColor=white)
-![Express.js](https://img.shields.io/badge/express.js-%23404d59.svg?style=for-the-badge&logo=express&logoColor=%2361DAFB)
+![Spring Boot](https://img.shields.io/badge/Spring_Boot-6DB33F?style=for-the-badge&logo=springboot&logoColor=white)
+![Java](https://img.shields.io/badge/Java_21-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-005571?style=for-the-badge&logo=fastapi)
+![Supabase](https://img.shields.io/badge/Supabase-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white)
+![Clerk](https://img.shields.io/badge/Clerk-6C47FF?style=for-the-badge&logo=clerk&logoColor=white)
 ![Google Gemini](https://img.shields.io/badge/Google%20Gemini-8E75B2?style=for-the-badge&logo=google%20gemini&logoColor=white)
 ![Ollama](https://img.shields.io/badge/Ollama-000000?style=for-the-badge&logo=ollama&logoColor=white)
-![TanStack Query](https://img.shields.io/badge/-TanStack%20Query-FF4154?style=for-the-badge&logo=react-query&logoColor=white)
-![LLM](https://img.shields.io/badge/AI-LLM-blue?style=for-the-badge)
-![Upstash Redis](https://img.shields.io/badge/Upstash_Redis-00E676?style=for-the-badge&logo=redis&logoColor=white)
 ![Groq](https://img.shields.io/badge/Groq-F55036?style=for-the-badge&logo=groq&logoColor=white)
+![TanStack Query](https://img.shields.io/badge/-TanStack%20Query-FF4154?style=for-the-badge&logo=react-query&logoColor=white)
 
 Your private, AI-powered voice diary -> record, reflect, and rediscover yourself through sound.
 
 ## 📖 Overview
 
-Resonate is a full-stack web application designed to be a modern, intelligent journaling experience. Users can record audio diary entries which are transcribed and analyzed by a Hybrid AI Engine. The application leverages a microservice-inspired architecture where a Node.js backend handles business logic, API security, and automated maintenance, while a detached Python FastAPI service handles heavy ML computation asynchronously.
+Resonate is a full-stack web application for modern, intelligent journaling. Users record audio diary entries, which are transcribed and analyzed by a hybrid AI engine to produce a summary, tags, mood scores, a reflection, a suggestion, and any goal mentioned in the recording.
 
-The system is built for ultimate flexibility and protection. It supports both **Local AI** (Ollama + local Whisper) for offline, privacy-focused users, and **Cloud AI** (Google Gemini + Groq) for high-speed analysis. The API layer is strictly protected by Upstash Serverless Redis to prevent abuse and manage rate limits effectively.
+The system is split into three services:
+
+* **Frontend (Next.js):** the UI, authentication via Clerk, and a live WebSocket connection for analysis updates.
+* **Core API (Spring Boot):** business logic, JWT-secured REST endpoints, audio storage, encryption at rest, analytics, and real-time notifications.
+* **ML Service (FastAPI):** a detached Python service that handles the heavy work (transcription and LLM analysis) asynchronously and reports back through a webhook.
+
+It supports both **Local AI** (Ollama + local Whisper) for offline, privacy-focused use, and **Cloud AI** (Google Gemini + Groq) for fast analysis. Switching between them is a single environment variable.
 
 ## ✨ Core Features
 
-* **🎙️ Voice Recording:** Intuitive interface to record, preview, and upload audio entries.
-* **⚡ Real-Time Architecture:**
-    * **Fire-and-Forget Processing:** The user is never blocked waiting for AI. Uploads return immediately while analysis runs in the background using FastAPI's BackgroundTasks and asyncio.
-    * **Live Notifications:** Integrated Socket.io pushes real-time updates to the client when analysis completes, updating the UI instantly without page reloads.
+* **🎙️ Voice Recording:** Record, preview, and upload audio entries from the browser.
+* **⚡ Real-Time, Non-Blocking Architecture:**
+    * **Fire-and-Forget Processing:** Uploads return immediately. Spring Boot dispatches the job to FastAPI, which runs transcription and analysis in the background using `BackgroundTasks` and `asyncio`.
+    * **Live Notifications:** Spring's STOMP-over-WebSocket broker (SockJS fallback) pushes a status update to the client the moment analysis finishes, so the UI updates without a reload.
 * **🧠 Hybrid AI Analysis & Transcription:**
-    * **Flexible Backend:** Seamlessly switch between Local LLMs (Ollama) or Cloud AI (Google Gemini) via environment variables.
-    * **High-Speed Transcription:** Toggle between local Whisper processing or ultra-fast external transcription using **Groq's API (whisper-large-v3)**.
-    * **Adaptive Prompting:** Uses "One-Shot" prompting for Gemini and "Chain of Thought" (4 separate calls) for local models to ensure high accuracy.
-* **🛡️ API Protection & Rate Limiting:**
-    * Integrated **Upstash Serverless Redis** with Node.js to strictly govern API usage without consuming local server memory.
-    * Tiered rate limiting tied to Clerk User IDs:
-      * **Standard DB Limits:** 100 requests per minute.
-      * **AI Burst Limits:** 3 AI requests per minute.
-      * **AI Daily Quota:** 20 AI processing requests per 24 hours.
-* **🎯 Smart Goal Detection:** The AI intelligently identifies potential life goals mentioned in your audio and suggests adding them to your tracker.
-* **📊 Analytics Dashboard:** Server-side aggregated visualizations using SQL functions for maximum performance:
-    * **Mood Trend Line:** Track emotional changes over time.
-    * **Emotion Heatmap:** Calendar view of daily dominant emotions.
-    * **Topic Frequency:** Analysis of most discussed themes.
-* **🔐 Enterprise-Grade Security:**
-    * **Encryption at Rest:** All sensitive text (transcripts, summaries, reflections) is encrypted at the application layer before storage.
-    * **Row Level Security (RLS):** Supabase policies ensure strict data isolation between users—users can only access their own data.
-* **🚀 Performance:**
-    * **TanStack Query:** All API calls utilize useQuery and useMutation for aggressive caching, optimistic updates, and background re-fetching.
-    * **Server-Side Aggregation:** Heavy analytics calculations are offloaded to Postgres functions via schema_logic.sql, keeping the API lightweight.
+    * **Flexible Backend:** Switch between Local LLMs (Ollama) and Cloud AI (Google Gemini) with `USE_LOCAL_LLM`. Both are called through an OpenAI-compatible chat completions endpoint.
+    * **Transcription:** Local OpenAI Whisper (`base` model) or Groq's hosted `whisper-large-v3`.
+    * **Adaptive Prompting:** Cloud mode uses a single combined prompt with up to 3 retries that only re-request missing keys. Local mode runs four focused calls concurrently (summary + tags, mood scores, reflection + suggestion, goal), each with retries.
+    * **Incremental Re-analysis:** Each entry tracks which parts already exist (transcript, summary, tags, mood scores, reflections, suggestions, goals). Re-running analysis only regenerates what is missing, and reuses the stored transcript instead of transcribing again.
+* **🎯 Smart Goal Detection:** The AI identifies goals mentioned in your recording and suggests adding them to your goal tracker.
+* **✅ Goal Tracker:** Create, edit, complete, and delete goals with target dates, optionally linked to the entry they came from.
+* **📊 Analytics Dashboard:** Aggregated server-side in Postgres via a single SQL function:
+    * **Mood Trend Chart:** Mood scores over the last 7 days.
+    * **Emotion Heatmap:** Calendar view of daily average emotions over the last 30 days.
+    * **Topic Frequency:** Top 5 tags from the last 7 days.
+* **💬 Daily Thought:** A rotating daily quote served from a bundled JSON file, selected deterministically by date.
+* **🔐 Security & Privacy:**
+    * **Authentication:** Clerk issues JWTs; Spring Security validates them as an OAuth2 resource server. The user ID is taken from the token's `sub` claim, never from the request.
+    * **Encryption at Rest:** Transcripts, summaries, reflections, suggestions, and goals are encrypted at the application layer (AES-256-CBC, key derived with scrypt) before they reach the database.
+    * **Private Audio:** Recordings live in a Supabase Storage bucket and are only accessible through short-lived (1 hour) presigned URLs.
+* **🚀 Performance:** TanStack Query handles caching, mutations, and background re-fetching on the client. Heavy analytics run inside Postgres rather than in application code.
 
 ## 🏗️ Technical Architecture
 
-Resonate uses an Event-Driven, Asynchronous Architecture to handle heavy AI workloads without compromising user experience.
+Resonate uses an event-driven, asynchronous architecture so that heavy AI workloads never block the user.
 
 ```mermaid
 sequenceDiagram
     participant User as Frontend (Next.js)
-    participant Node as Backend (Express)
-    participant DB as Supabase (Postgres)
+    participant Spring as Core API (Spring Boot)
+    participant Store as Supabase (Postgres + Storage)
     participant Python as ML Service (FastAPI)
-    
-    User->>Node: 1. Upload Audio
-    Node->>DB: 2. Save File & Create Entry (Status: Processing)
-    Node->>Python: 3. Dispatch Analysis Job (Fire & Forget)
-    Node-->>User: 4. Return 200 OK (Immediate)
-    
-    Note over Python: Background Tasks (Async)
-    Python->>Python: 5. Transcribe (Whisper)
-    Python->>Python: 6. Analyze (Gemini/Ollama)
-    
-    Python->>Node: 7. Webhook POST /ai-result
-    Node->>DB: 8. Update Entry (Encrypted Data)
-    Node->>User: 9. Socket Emit (Real-time Update)
 
+    User->>Spring: 1. POST /api/entries/createEntry (audio + Clerk JWT)
+    Spring->>Store: 2. Upload audio, create entry (status: processing)
+    Spring->>Python: 3. POST /analyze with presigned audio URL (fire & forget)
+    Spring-->>User: 4. Return entryId immediately
+    User->>Spring: 5. Subscribe to /topic/entry/{entryId} (STOMP)
+
+    Note over Python: Background task (async)
+    Python->>Python: 6. Transcribe (Groq or local Whisper)
+    Python->>Python: 7. Analyze (Gemini or Ollama)
+    Python->>Python: 8. Encrypt sensitive fields
+
+    Python->>Spring: 9. Webhook POST /api/webhooks/handleAiResult
+    Spring->>Store: 10. Persist results, derive mood labels, set status
+    Spring-->>User: 11. Push result over WebSocket
 ```
+
+### API Overview
+
+All routes require a valid Clerk JWT, except `/api/quotes/**`, `/api/webhooks/**`, and the WebSocket endpoint.
+
+| Area | Endpoints |
+| --- | --- |
+| **Entries** (`/api/entries`) | `POST /createEntry`, `GET /getEntriesList?page&pagesize`, `GET /getEntryById`, `PATCH /updateTitle`, `DELETE /deleteEntry`, `GET /reanalyzeEntry` |
+| **Goals** (`/api/goals`) | `POST /addGoal`, `GET /getGoals`, `PUT /updateGoal`, `DELETE /deleteGoal` |
+| **Insights** (`/api/insights`) | `GET /getInsights` |
+| **Quotes** (`/api/quotes`) | `GET /getDailyQuote` (public) |
+| **Webhook** (`/api/webhooks`) | `POST /handleAiResult` (called by the ML service) |
+| **WebSocket** | STOMP endpoint `/entryUpdate` (SockJS), subscribe to `/topic/entry/{entryId}` |
+| **Actuator** | `health`, `info`, `metrics` |
 
 ## Folder Structure
 
 ```text
 Resonate
+├── .github/workflows
+│   └── supabase_job.yml          # Scheduled Supabase keep-alive ping
+├── .env.example                  # Environment variable reference
 ├── LICENSE
 ├── README.md
+├── schema_logic.sql              # Tables, enum, indexes, and get_insights() function
 ├── resonate-backend
-│   ├── Backend-ML              # Python FastAPI Service
-│   │   ├── main.py             # Entry point & Endpoints
+│   ├── backend-ml                # Python FastAPI service
+│   │   ├── main.py               # /analyze endpoint & background task + webhook callback
 │   │   ├── requirements.txt
 │   │   └── utils
-│   │       ├── ai_service.py   # LLM Logic (Gemini/Ollama)
-│   │       └── helperFunction.py
-│   └── Backend-Node            # Node.js Express Service
-│       ├── controllers/        # Business Logic
-│       │   ├── entryController.js
-│       │   ├── goalController.js
-│       │   ├── insightController.js
-│       │   ├── quoteController.js
-│       │   └── webhookController.js
-|       ├── jobs/
-|       |   └── storageCleanUp.js # Cron Job
-|       ├── middleware/
-|       |   └── rateLimiter.js # API Rate Limiters
-│       ├── routes/             # API Routes
-│       │   ├── entryRoutes.js
-│       │   ├── goalRoutes.js
-│       │   ├── insightRoutes.js
-│       │   ├── quoteRoutes.js
-│       │   └── webhookRoutes.js
-│       ├── server.js
-│       └── utils
-│           ├── config.js
-│           └── encryption.js   # AES Encryption Logic
-├── resonate-frontend           # Next.js Application
-│   ├── src
-│   │   ├── app                 # App Router
-│   │   ├── components          # Shadcn UI & Custom Components
-│   │   ├── hooks               # Custom React Query Hooks
-│   │   ├── lib                 # Utilities & Socket Client
-│   │   └── ...
-└── schema_logic.sql            # Database Triggers & Functions
-
+│   │       ├── ai_service.py     # Transcription + LLM analysis (Gemini/Ollama)
+│   │       └── helperFunction.py # AES encryption + JSON extraction helpers
+│   └── backend-spring            # Spring Boot core API (Java 21, Maven)
+│       ├── application.yml.example
+│       └── src/main
+│           ├── java/com/resonate/service
+│           │   ├── config        # Security (Clerk JWT), CORS/WebClients, S3, WebSocket
+│           │   ├── controller    # Diary, Goal, Insights, Quote, FastApi (webhook)
+│           │   ├── service       # Diary, FastApi, Goal, Insights, Notification, Storage, Thought
+│           │   ├── repository    # Spring Data JPA repositories
+│           │   ├── model         # JPA entities + DTOs
+│           │   ├── enums         # AudioStatus (processing | completed | failed)
+│           │   ├── interfaces    # Projections (DiarySummary)
+│           │   └── util          # EncryptionUtil (AES-256-CBC + scrypt)
+│           └── resources
+│               └── daily_thoughts.json
+└── resonate-frontend             # Next.js application
+    └── src
+        ├── app                   # App Router: landing, dashboard (diary, goals, insights, settings)
+        ├── components            # diary, goals, insights, layout, shared, shadcn/ui
+        ├── context               # Entry & loading context
+        ├── hooks                 # TanStack Query hooks (diary, entry, goal, insights)
+        ├── lib                   # API URLs, helpers, validation
+        └── middleware.ts         # Clerk route protection
 ```
 
-## 🛠️ Database Logic & Automation
+## 🛠️ Database Logic
 
-Resonate uses a combination of server-side Postgres functions and Node.js scheduled tasks to maintain performance and data integrity.
-
+* **Schema (`schema_logic.sql`):** Creates the `audio_status` enum, the `DiaryEntry` and `GoalEntry` tables, indexes (including a `(user_id, created_at DESC)` index for the entry list), and the analytics function. Goals reference entries with `ON DELETE SET NULL`.
 * **Server-Side Analytics (`get_insights`):**
-    * Instead of fetching thousands of rows to Node.js to calculate averages, we call a single SQL RPC function.
-    * It computes Heatmaps, Mood Charts, and Topic frequencies directly within the Postgres engine and returns a single, pre-calculated JSON object.
+    * Instead of pulling rows into the application to compute averages, Spring calls a single Postgres RPC function through Supabase's REST endpoint (`/rest/v1/rpc/get_insights`).
+    * It returns one pre-calculated JSON object containing the mood chart data, the heatmap data, and the top topics.
+* **Entry Deletion:** Deleting an entry removes the database row and its audio file from storage in the same transaction, and rolls back if the storage delete fails.
+* **Supabase Keep-Alive:** A GitHub Actions workflow (`supabase_job.yml`) inserts a row into a `supabase_heartbeat` table twice a day so free-tier projects are not paused. It needs the `SUPABASE_URL` and `SUPABASE_ANON_KEY` repository secrets, and you must create the `supabase_heartbeat` table yourself if you want to use it.
 
-* **Automated Storage Cleanup (Orphan Sweeper):**
-    * *Note:* Due to Supabase policy restrictions on executing direct SQL deletes on storage buckets via triggers, the previous database-level cleanup triggers were dropped.
-    * **Node.js Cron Job:** We now utilize a dedicated scheduled task (`jobs/storageCleanUp.js`) using the `cron` library on the Express backend.
-    * **Execution:** Runs every Sunday at 3:00 AM (`0 3 * * 0`).
-    * **Logic:** It fetches all file paths currently sitting in the Supabase storage bucket and cross-references them against a `Set` of `audio_path` values actively linked to user Diary Entries in the database. Any file in storage that does not exist in the database records is identified as an orphan and permanently deleted, ensuring zero wasted cloud storage costs.
+## 🔐 Encryption Details
+
+Sensitive text is encrypted with **AES-256-CBC**. The key is derived from your `ENCRYPTION_KEY` with scrypt, and values are stored as `iv_hex:ciphertext_hex`.
+
+* The **ML service encrypts** the transcript, summary, reflections, suggestions, and goals before sending them to Spring.
+* The **Spring service decrypts** them when an entry is read or when a live update is pushed to the client.
+* Tags, mood scores, mood labels, and titles are stored unencrypted so they can be aggregated by the analytics function.
+
+> The encryption key must be **identical** in the Spring config and the ML service `.env`, otherwise decryption will fail.
 
 ## 🚀 Getting Started
 
 ### Prerequisites
 
-* Bun (v1.0+)
-* Python (v3.10+)
-* Supabase Project
-* Clerk Account
-* Ollama (Optional, for local AI)
+* Java 21+ (the Maven wrapper is included)
+* Bun (v1.0+) for the frontend
+* Python 3.10+ (and `ffmpeg` if you use local Whisper)
+* A Supabase project (Postgres + Storage with S3 access keys)
+* A Clerk account
+* Ollama (optional, for local AI)
 
-### 1. Environment Setup
-
-Clone the repo and configure environment variables. Refer to `.env.example`
+### 1. Clone the Repository
 
 ```bash
 git clone https://github.com/CodeDevvv/Resonate.git
-cd resonate
+cd Resonate
 ```
 
 ### 2. Database Setup
 
-1. Go to your Supabase SQL Editor.
-2. Run the contents of `schema_logic.sql`. This creates the Tables, Enums, Triggers, and Analytics Functions required for the app to function.
+1. Open your Supabase SQL Editor.
+2. Run the contents of `schema_logic.sql`. This creates the enum, tables, indexes, and the `get_insights` analytics function.
+3. Create a private Storage bucket for audio and generate S3 access keys (Supabase → Storage → S3 connection).
 
-### 3. AI Model Setup & Transcription
+### 3. Configure the Services
 
-The application can toggle seamlessly between Cloud and Local processing simply by changing the `USE_LOCAL_LLM` flag in your environment variables.
+Refer to `.env.example` for the full list.
 
-**Option A: Cloud AI (Google Gemini + Groq Transcription)**
-This is the recommended setup for the fastest processing times and lowest server memory usage.
+**Frontend: `resonate-frontend/.env`**
 
-1. Get an API Key from [Google AI Studio](https://aistudio.google.com/) and the [Groq Console](https://console.groq.com/).
-2. Set the following in your `Backend-ML/.env`:
 ```env
-USE_LOCAL_LLM=False
+NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_test_...
+CLERK_SECRET_KEY=sk_test_...
+NEXT_PUBLIC_CLERK_SIGN_IN_FORCE_REDIRECT_URL="/dashboard"
+NEXT_PUBLIC_CLERK_SIGN_UP_FORCE_REDIRECT_URL="/dashboard"
+
+NEXT_PUBLIC_API_URL=http://localhost:8080/api
+NEXT_PUBLIC_SOCKET_URL=http://localhost:8080
+```
+
+**Core API: `resonate-backend/backend-spring/src/main/resources/application.yml`**
+
+Copy `application.yml.example` to that location and fill it in:
+
+```bash
+cp resonate-backend/backend-spring/application.yml.example \
+   resonate-backend/backend-spring/src/main/resources/application.yml
+```
+
+| Setting | Purpose |
+| --- | --- |
+| `spring.security.oauth2.resourceserver.jwt.issuer-uri` | Your Clerk issuer URL, used to validate JWTs |
+| `spring.datasource.*` | Supabase Postgres JDBC connection (use the session pooler string) |
+| `encryption.key` / `encryption.algorithm` | Must match the ML service key. Use `AES/CBC/NoPadding` as the algorithm |
+| `supabase.s3.*` | Storage endpoint, region, access/secret keys, bucket name |
+| `supabase.base-url` / `supabase.api-key` | Used to call the `get_insights` RPC |
+| `fastapi.base-url` | ML service URL (default `http://localhost:8000`) |
+
+**ML Service: `resonate-backend/backend-ml/.env`**
+
+```env
+ENCRYPTION_KEY=your_encryption_key         # same key as Spring
+BACKEND_URL=http://localhost:8080          # Spring Boot base URL, used for the webhook callback
+```
+
+### 4. AI Model Setup & Transcription
+
+Toggle between Cloud and Local processing with the `USE_LOCAL_LLM` flag in `backend-ml/.env`.
+
+**Option A: Cloud AI (Google Gemini + Groq transcription)**
+
+Recommended for the fastest processing and lowest memory use.
+
+1. Get an API key from [Google AI Studio](https://aistudio.google.com/) and the [Groq Console](https://console.groq.com/).
+2. Add to `backend-ml/.env`:
+
+```env
+USE_LOCAL_LLM=false
+LLM_API_URL=https://generativelanguage.googleapis.com/v1beta/openai/chat/completions
+LLM_MODEL_ID=gemini-2.0-flash
 RESONATE_GEMINI_KEY=your_gemini_api_key
 GROQ_WHISPER_KEY=your_groq_api_key
-LLM_MODEL_ID=gemini-1.5-pro-latest # Or your preferred Gemini model
-# LLM_API_URL= # 
-```
-### 3.5 Rate Limiting Setup (Upstash)
-1. Create a free Serverless Redis database on [Upstash](https://upstash.com/).
-2. Copy the Redis URL and add it to `Backend-Node/.env`:
-```bash
-UPSTASH_REDIS_URL="rediss://default:your_password@your_url.upstash.io:6379"
 ```
 
-### 4. Run the Application
+**Option B: Local AI (Ollama + local Whisper)**
 
-**Step 1: Start ML Backend (Python)**
-Handles Transcription & Intelligence.
+Fully offline and privacy-focused. Requires [Ollama](https://ollama.com/) with a pulled model and `ffmpeg` for Whisper.
+
+```env
+USE_LOCAL_LLM=true
+LLM_API_URL=http://localhost:11434/v1/chat/completions
+LLM_MODEL_ID=llama3.2:3b          # or gemma:2b
+```
+
+### 5. Run the Application
+
+**Step 1: ML Service (Python)**
+Handles transcription and analysis.
 
 ```bash
-cd resonate-backend/Backend-ML
+cd resonate-backend/backend-ml
+python -m venv venv && source venv/bin/activate
 pip install -r requirements.txt
+pip install groq requests   # imported by ai_service.py
 uvicorn main:app --reload --port 8000
 ```
 
-**Step 2: Start API Backend (Node.js)**
-Handles Database, Auth, and Webhooks.
+**Step 2: Core API (Spring Boot)**
+Handles auth, database, storage, webhooks, and WebSockets on port 8080.
 
 ```bash
-cd resonate-backend/Backend-Node
-bun install
-bun run server
+cd resonate-backend/backend-spring
+./mvnw spring-boot:run
 ```
 
-**Step 3: Start Frontend (Next.js)**
-The User Interface.
+**Step 3: Frontend (Next.js)**
+The user interface.
 
 ```bash
 cd resonate-frontend
@@ -210,18 +276,27 @@ bun run dev
 
 Visit `http://localhost:3000` to start recording.
 
+> **Production note:** CORS (`WebConfig`) and the WebSocket allowed origin (`WebSocketConfig`) are currently set to `http://localhost:3000`. Update both to your deployed frontend origin. The S3 client region is also set in `S3Config`, so adjust it to match your Supabase project region.
+
 ## 🧩 Feature to Tech Mapping
 
 | Feature | Tech Stack |
 | --- | --- |
-| **Frontend Caching** | TanStack Query (Stale-while-revalidate strategy) |
-| **Real-time Status** | Socket.io (Event-driven updates) |
-| **DB, Storage** | Supabase (PostgreSQL + Triggers) |
-| **Rate Limiting** | Upstash Serverless Redis + Express Rate Limit |
-| **Transcription** | Groq API (whisper-large-v3) or Local OpenAI Whisper |
-| **LLM Orchestration** | FastAPI (Background Tasks) |
-| **Analytics** | RPC |
-| **CRON** | node-cron (clean up db storage) |
+| **Authentication** | Clerk (frontend) + Spring Security OAuth2 Resource Server (JWT) |
+| **Core API** | Spring Boot 4, Spring MVC, Spring Data JPA (Hibernate) |
+| **Database** | Supabase PostgreSQL |
+| **Audio Storage** | Supabase Storage via S3 API (AWS SDK v2, presigned URLs) |
+| **Analytics** | Postgres function (`get_insights`) called over Supabase RPC |
+| **Service-to-Service Calls** | Spring WebClient |
+| **Real-time Status** | STOMP over WebSocket / SockJS (`@stomp/stompjs`, `sockjs-client`) |
+| **Frontend Caching** | TanStack Query (stale-while-revalidate) |
+| **Charts** | Recharts (mood trend, topics) + Nivo Calendar (emotion heatmap) |
+| **UI** | Next.js 15, React 19, Tailwind CSS 4, shadcn/ui (Radix), Framer Motion |
+| **Transcription** | Groq API (`whisper-large-v3`) or local OpenAI Whisper |
+| **LLM Orchestration** | FastAPI (Background Tasks, asyncio, httpx) |
+| **LLM Providers** | Google Gemini (cloud) or Ollama (local), via OpenAI-compatible API |
+| **Encryption** | AES-256-CBC, scrypt key derivation (Bouncy Castle on Java, PyCryptodome on Python) |
+| **CI / Automation** | GitHub Actions (Supabase keep-alive) |
 
 ## 📜 License
 
