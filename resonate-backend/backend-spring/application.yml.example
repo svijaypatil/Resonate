@@ -34,10 +34,10 @@ spring:
 
 
 # Security: Data At Rest Encryption
-# Key must be 16, 24, or 32 characters for AES
+# Must match ENCRYPTION_KEY in backend-ml/.env
 encryption:
     key: YOUR-ENCRYPTION-KEY
-    algorithm: AES
+    algorithm: AES/CBC/NoPadding
 
 # Supabase S3 Storage Configuration
 # Found in Supabase -> Storage

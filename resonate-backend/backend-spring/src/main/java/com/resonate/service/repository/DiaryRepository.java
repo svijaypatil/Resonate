@@ -25,6 +25,6 @@ public interface DiaryRepository extends JpaRepository<DiaryEntry ,UUID>{
     Optional<DiaryEntry> findByUserIdAndEntryId(String userId, UUID entryId);
 
     @Modifying(clearAutomatically = true)
-    @Query("Update DiaryEntry d SET d.title = :title where d.entryId = :entryId")
-    int updateTitle(@Param("title") String title , @Param("entryId") UUID entryId);
+    @Query("Update DiaryEntry d SET d.title = :title where d.entryId = :entryId and d.userId = :userId")
+    int updateTitle(@Param("title") String title, @Param("entryId") UUID entryId, @Param("userId") String userId);
 } 

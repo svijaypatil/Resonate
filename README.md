@@ -11,19 +11,26 @@
 ![Groq](https://img.shields.io/badge/Groq-F55036?style=for-the-badge&logo=groq&logoColor=white)
 ![TanStack Query](https://img.shields.io/badge/-TanStack%20Query-FF4154?style=for-the-badge&logo=react-query&logoColor=white)
 
-Your private, AI-powered voice diary -> record, reflect, and rediscover yourself through sound.
+A private, AI-powered voice diary. Record your thoughts, let the backend transcribe and analyze them in the background, and track your mood and goals over time.
 
 ## 📖 Overview
 
-Resonate is a full-stack web application for modern, intelligent journaling. Users record audio diary entries, which are transcribed and analyzed by a hybrid AI engine to produce a summary, tags, mood scores, a reflection, a suggestion, and any goal mentioned in the recording.
+Resonate is a full-stack voice journaling app. You record an audio entry in the browser, and the backend transcribes it and pulls out a summary, tags, mood scores, a reflection, a suggestion, and any goal you mentioned.
 
-The system is split into three services:
+The project is split into three services:
 
-* **Frontend (Next.js):** the UI, authentication via Clerk, and a live WebSocket connection for analysis updates.
-* **Core API (Spring Boot):** business logic, JWT-secured REST endpoints, audio storage, encryption at rest, analytics, and real-time notifications.
-* **ML Service (FastAPI):** a detached Python service that handles the heavy work (transcription and LLM analysis) asynchronously and reports back through a webhook.
+* **Frontend (Next.js):** UI, audio recording, Clerk auth, TanStack Query caching, and a STOMP WebSocket client for live analysis updates.
+* **Core API (Spring Boot):** REST endpoints protected by Clerk JWTs, S3-compatible audio uploads with presigned URLs, field-level decryption, Postgres analytics, and WebSocket broadcasts.
+* **ML Service (FastAPI):** A standalone Python worker that handles transcription and LLM calls in the background and posts the encrypted results back via webhook.
 
-It supports both **Local AI** (Ollama + local Whisper) for offline, privacy-focused use, and **Cloud AI** (Google Gemini + Groq) for fast analysis. Switching between them is a single environment variable.
+You can run it fully **locally** (Ollama + local Whisper) or with **cloud APIs** (Google Gemini + Groq Whisper). Switching modes is a single env var (`USE_LOCAL_LLM`).
+
+## 🧠 Why It's Built This Way
+
+* **Spring Boot + FastAPI split:** Audio transcription and LLM calls are slow and Python-native. Keeping them in a separate FastAPI service keeps the Spring Boot API responsive and easy to scale or swap models independently.
+* **Fire-and-forget + WebSockets over polling:** Uploading an entry returns an `entryId` right away. Spring dispatches the job to FastAPI without blocking, and pushes the finished result to `/topic/entry/{entryId}` over STOMP/SockJS as soon as the webhook lands.
+* **Analytics in Postgres, not Java:** Instead of pulling dozens of diary rows into memory to compute trends, Spring calls a single Postgres RPC (`get_insights`) that returns the 7-day mood chart, 30-day emotion heatmap, and top tags in one JSON payload.
+* **Selective encryption at rest:** Sensitive journal text (transcript, summary, reflections, suggestions, goals) is encrypted with AES-256-CBC before it reaches the database. Tags and mood scores stay unencrypted so Postgres can aggregate them directly.
 
 ## ✨ Core Features
 
@@ -51,7 +58,7 @@ It supports both **Local AI** (Ollama + local Whisper) for offline, privacy-focu
 
 ## 🏗️ Technical Architecture
 
-Resonate uses an event-driven, asynchronous architecture so that heavy AI workloads never block the user.
+Heavy AI work never blocks the user's request. Here is the end-to-end flow for a new recording:
 
 ```mermaid
 sequenceDiagram
@@ -253,7 +260,6 @@ Handles transcription and analysis.
 cd resonate-backend/backend-ml
 python -m venv venv && source venv/bin/activate
 pip install -r requirements.txt
-pip install groq requests   # imported by ai_service.py
 uvicorn main:app --reload --port 8000
 ```
 

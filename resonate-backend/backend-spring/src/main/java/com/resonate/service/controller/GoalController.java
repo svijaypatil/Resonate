@@ -42,14 +42,16 @@ public class GoalController {
     }
 
     @PutMapping("/updateGoal")
-    public ResponseEntity<?> updateGoal(@RequestBody GoalEntryDTO goalEntryDTO) {
-        goalService.updateGoal(goalEntryDTO);
+    public ResponseEntity<?> updateGoal(@AuthenticationPrincipal Jwt jwt, @RequestBody GoalEntryDTO goalEntryDTO) {
+        String userId = jwt.getSubject();
+        goalService.updateGoal(userId, goalEntryDTO);
         return ResponseEntity.ok(Map.of("status", true));
     }
 
     @DeleteMapping("/deleteGoal")
-    public ResponseEntity<?> deleteGoal(@RequestParam UUID goalId) {
-        goalService.deleteGoal(goalId);
+    public ResponseEntity<?> deleteGoal(@AuthenticationPrincipal Jwt jwt, @RequestParam UUID goalId) {
+        String userId = jwt.getSubject();
+        goalService.deleteGoal(userId, goalId);
         return ResponseEntity.ok(Map.of("status", true, "message", "Goal delete successfully"));
     }
 }

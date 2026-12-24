@@ -6,7 +6,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.resonate.service.model.dto.GoalEntryDTO;
 import com.resonate.service.model.entities.GoalEntry;
@@ -48,12 +50,13 @@ public class GoalService {
     }
 
     @Transactional
-    public void updateGoal(GoalEntryDTO goalEntryDTO) {
+    public void updateGoal(String userId, GoalEntryDTO goalEntryDTO) {
         log.info("goalEntryDTo: {}", goalEntryDTO);
         if (goalEntryDTO.getGoalId() == null) {
             throw new IllegalArgumentException("Goal ID must not be null for updates");
         }
-        GoalEntry goalEntry = goalRepository.findByGoalId(goalEntryDTO.getGoalId()).orElseThrow();
+        GoalEntry goalEntry = goalRepository.findByUserIdAndGoalId(userId, goalEntryDTO.getGoalId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Goal not found"));
         goalEntry.setTitle(goalEntryDTO.getTitle());
         goalEntry.setDescription(goalEntryDTO.getDescription());
         goalEntry.setTargetDate(goalEntryDTO.getTargetDate());
@@ -61,8 +64,9 @@ public class GoalService {
     }
 
     @Transactional
-    public void deleteGoal(UUID goalId) {
-        GoalEntry goalEntry = goalRepository.findByGoalId(goalId).orElseThrow();
+    public void deleteGoal(String userId, UUID goalId) {
+        GoalEntry goalEntry = goalRepository.findByUserIdAndGoalId(userId, goalId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Goal not found"));
         goalRepository.delete(goalEntry);
     }
 }

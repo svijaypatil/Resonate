@@ -15,7 +15,7 @@ public class FastApiPayloadDTO {
     private boolean hasGoals;
 
     private String audioUrl;
-    private String transcipt;
+    private String transcript;
     private String userId;
     private UUID entryId;
 

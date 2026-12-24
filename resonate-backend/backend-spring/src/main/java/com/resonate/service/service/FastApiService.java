@@ -39,9 +39,10 @@ public class FastApiService {
         fastApiPayloadDTO.setHasMoodScores(diaryEntry.getMood_scores() != null);
         fastApiPayloadDTO.setHasReflections(diaryEntry.getReflections() != null);
         fastApiPayloadDTO.setHasSuggestions(diaryEntry.getSuggestions() != null);
+        fastApiPayloadDTO.setHasGoals(diaryEntry.getGoals() != null);
 
         fastApiPayloadDTO.setAudioUrl(storageService.generateSignedUrl(diaryEntry.getAudioUrl()));
-        fastApiPayloadDTO.setTranscipt(fastApiPayloadDTO.isHasTranscript() ? diaryEntry.getTranscript() : "");
+        fastApiPayloadDTO.setTranscript(fastApiPayloadDTO.isHasTranscript() ? diaryEntry.getTranscript() : "");
         fastApiPayloadDTO.setUserId(userId);
         fastApiPayloadDTO.setEntryId(entryId);
         fastApiPayloadDTO.setIsGoalAdded(diaryEntry.getIsGoalAdded());

@@ -53,14 +53,16 @@ public class DiaryController {
     }
 
     @PatchMapping("/updateTitle")
-    public ResponseEntity<?> updateTitle(@RequestParam UUID entryId, @RequestBody Map<String, String> updates) {
+    public ResponseEntity<?> updateTitle(@AuthenticationPrincipal Jwt jwt, @RequestParam UUID entryId,
+            @RequestBody Map<String, String> updates) {
+        String userId = jwt.getSubject();
         String newTitle = updates.get("newTitle");
 
         if (newTitle == null) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Key 'title' missing in request body"));
+            return ResponseEntity.badRequest().body(Map.of("error", "Key 'newTitle' missing in request body"));
         }
 
-        diaryService.updateTitle(newTitle, entryId);
+        diaryService.updateTitle(userId, newTitle, entryId);
         return ResponseEntity.ok(Map.of("message", "Title updated successfully"));
     }
 

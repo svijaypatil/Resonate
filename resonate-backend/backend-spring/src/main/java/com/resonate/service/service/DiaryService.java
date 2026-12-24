@@ -92,12 +92,15 @@ public class DiaryService {
     }
 
     @Transactional
-    public void updateTitle(String title, UUID entryId) {
+    public void updateTitle(String userId, String title, UUID entryId) {
         if (title == null || title.isEmpty()) {
             throw new IllegalArgumentException("Title cannot be null or empty");
         }
         log.info("Updating Title for entryID: {}", entryId);
-        diaryRepository.updateTitle(title, entryId);
+        int updated = diaryRepository.updateTitle(title, entryId, userId);
+        if (updated == 0) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Entry not found");
+        }
     }
 
     @Transactional
