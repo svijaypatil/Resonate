@@ -66,6 +66,7 @@ public class DiaryService {
         aiAnalysisDTO.setMood_labels(diaryEntry.getMood_labels());
         aiAnalysisDTO.setTitle(diaryEntry.getTitle());
         aiAnalysisDTO.setIsGoalAdded(diaryEntry.getIsGoalAdded());
+        aiAnalysisDTO.setStatus(diaryEntry.getStatus() != null ? diaryEntry.getStatus().toString() : null);
         aiAnalysisDTO.setAudioUrl(storageService.generateSignedUrl(diaryEntry.getAudioUrl()));
 
         Map<String, Object> resp = new HashMap<>();

@@ -72,10 +72,10 @@ public class DiaryController {
         String userId = jwt.getSubject();
         UUID entryId = diaryService.createEntry(userId, audioFile);
         if (entryId != null) {
-
-            return ResponseEntity.ok(Map.of("status", true, "message", "Save Sucess, analyzing", "entryId", entryId));
+            return ResponseEntity.ok(Map.of("status", true, "message", "Save Success, analyzing", "entryId", entryId));
         }
-        return ResponseEntity.ok(null);
+        return ResponseEntity.internalServerError()
+                .body(Map.of("status", false, "message", "Failed to save entry (check backend logs / S3 config)"));
     }
 
     @GetMapping("/reanalyzeEntry")

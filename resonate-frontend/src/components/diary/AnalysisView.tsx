@@ -85,9 +85,8 @@ const AnalysisView: React.FC<AnalysisViewProps> = ({ entryDetails }) => {
     useEffect(() => {
         if (entryDetails.status === 'completed') return;
 
-        const socket = new SockJS(`${SOCKET_URL}/entryUpdate`);
         const client = new Client({
-            webSocketFactory: () => socket,
+            webSocketFactory: () => new SockJS(`${SOCKET_URL}/entryUpdate`),
             onConnect: () => {
                 // Listen for updates on this entry
                 client.subscribe(`/topic/entry/${entryId}`, (message) => {

@@ -1,4 +1,5 @@
 import os
+import base64
 import httpx
 import asyncio
 from fastapi import HTTPException
@@ -6,15 +7,13 @@ import threading
 import tempfile
 import requests
 from dotenv import load_dotenv
-from groq import Groq
 
 from utils.helperFunction import extract_json, encrypt_text, decrypt_text
 load_dotenv()
 
 LLM_URL = os.getenv('LLM_API_URL')
-MODEL = os.getenv('LLM_MODEL_ID')
+MODEL = os.getenv('LLM_MODEL_ID', 'gemini-flash-latest')
 GEMINI_KEY = os.getenv('RESONATE_GEMINI_KEY')
-whisperGroqClient = Groq(api_key=os.getenv('GROQ_WHISPER_KEY'))
 
 if not LLM_URL or not MODEL:
     print("LLM_URL or MODEL is not present")
@@ -265,21 +264,61 @@ async def transcribe_audio(audio_url):
             print(f"[TRANSCRIPT ERROR] Download failed: {e}")
             raise RuntimeError(f"Download failed: {e}")
             
+    def detect_audio_mime(data: bytes) -> str:
+        if data.startswith(b"RIFF"):
+            return "audio/wav"
+        if data.startswith(b"\x1a\x45\xdf\xa3"):
+            return "audio/webm"
+        if data.startswith(b"OggS"):
+            return "audio/ogg"
+        if data.startswith(b"ID3") or data.startswith(b"\xff\xfb"):
+            return "audio/mp3"
+        if len(data) > 8 and data[4:8] == b"ftyp":
+            return "audio/mp4"
+        return "audio/webm"
+
     def run_whisper():
         if is_local_llm:
             print("[TRANSCRIPT] Starting Audio Transcription with local whisper")
             with whisper_model_lock:
                 return whisper_model.transcribe(audio_path, fp16=False)
         else:
-            print("[TRANSCRIPT] Starting Audio Transcription with GROQ whisper")
+            print(f"[TRANSCRIPT] Starting Audio Transcription with Gemini ({MODEL})")
             with open(audio_path, "rb") as file:
-                response =  whisperGroqClient.audio.transcriptions.create(
-                    file=(audio_path, file.read()),
-                    model="whisper-large-v3",
-                    response_format="json",
-                    temperature=0.0
-                )
-                return {"text" : response.text} # Matching local whisper return format
+                audio_bytes = file.read()
+            mime_type = detect_audio_mime(audio_bytes)
+            encoded_audio = base64.b64encode(audio_bytes).decode("utf-8")
+            gemini_url = f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent"
+            payload = {
+                "contents": [
+                    {
+                        "parts": [
+                            {
+                                "text": "Transcribe the following audio verbatim. Return ONLY the transcript text with no extra commentary or formatting."
+                            },
+                            {
+                                "inline_data": {
+                                    "mime_type": mime_type,
+                                    "data": encoded_audio
+                                }
+                            }
+                        ]
+                    }
+                ],
+                "generationConfig": {
+                    "temperature": 0.0
+                }
+            }
+            resp = requests.post(
+                gemini_url,
+                headers={"x-goog-api-key": GEMINI_KEY},
+                json=payload,
+                timeout=60
+            )
+            resp.raise_for_status()
+            data = resp.json()
+            text = data["candidates"][0]["content"]["parts"][0]["text"].strip()
+            return {"text": text}
             
     audio_path = None
     try:
