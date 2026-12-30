@@ -2,7 +2,6 @@ import os
 import httpx
 import asyncio
 from fastapi import HTTPException
-import whisper
 import threading
 import tempfile
 import requests
@@ -24,6 +23,7 @@ is_local_llm = str(os.getenv('USE_LOCAL_LLM', 'True')).lower() in ('true', '1', 
 
 try:
     if is_local_llm:
+        import whisper
         whisper_model = whisper.load_model("base")
         whisper_model_lock = threading.Lock()
     else:
