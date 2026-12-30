@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
-import { ClerkProvider, SignedOut } from '@clerk/nextjs';
+import { ClerkProvider } from '@clerk/nextjs';
 import "./globals.css";
 import { Toaster } from 'react-hot-toast';
 import { Providers } from "./Providers";
@@ -35,9 +35,7 @@ export default function RootLayout({
         >
           <Providers>
             <GlobalLoaderWrapper />
-            <SignedOut>
-              <Navbar />
-            </SignedOut>
+            <Navbar />
             <Toaster position="bottom-left" />
             {children}
           </Providers>

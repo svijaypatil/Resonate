@@ -6,6 +6,7 @@ import { SignedOut } from "@clerk/nextjs"
 
 const Navbar = () => {
     return (
+        <SignedOut>
         <nav className="fixed top-0 left-0 right-0 bg-background shadow-sm z-50">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                 <div className="flex h-16 items-center justify-between">
@@ -29,13 +30,12 @@ const Navbar = () => {
 
                     </div>
                     <div className="flex-1 flex justify-end">
-                        <SignedOut>
-                            <ModeToggle />
-                        </SignedOut>
+                        <ModeToggle />
                     </div>
                 </div>
             </div>
         </nav>
+        </SignedOut>
     )
 }
 
