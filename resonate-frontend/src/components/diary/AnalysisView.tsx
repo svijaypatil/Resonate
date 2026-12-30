@@ -94,12 +94,15 @@ const AnalysisView: React.FC<AnalysisViewProps> = ({ entryDetails }) => {
                     console.log("Received STOMP message:", payload);
                     queryClient.setQueryData(['diaryEntry', entryId], (oldData: AnalysisViewProps) => {
                         if (!oldData) return oldData;
+                        const nonNullUpdates = Object.fromEntries(
+                            Object.entries(payload).filter(([, v]) => v !== null && v !== undefined)
+                        );
                         return {
                             ...oldData,
                             entryDetails: {
                                 ...oldData.entryDetails,
+                                ...nonNullUpdates,
                                 status: payload.status,
-                                ...payload
                             }
                         };
                     });

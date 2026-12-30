@@ -126,8 +126,13 @@ public class DiaryService {
         return null;
     }
 
+    @Transactional
     public void reanalyzeEntry(String userId, UUID entryId) {
         try {
+            diaryRepository.findByUserIdAndEntryId(userId, entryId).ifPresent(entry -> {
+                entry.setStatus(AudioStatus.processing);
+                diaryRepository.save(entry);
+            });
             fastApiService.dispatchAnalysis(entryId, userId);
             Map<String, Object> update = new HashMap<>();
             update.put("status", "processing");

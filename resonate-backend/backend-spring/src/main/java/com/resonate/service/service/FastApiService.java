@@ -61,7 +61,7 @@ public class FastApiService {
     @Transactional
     public void handleAiResult(AiAnalysisDTO analysis, FastApiPayloadDTO status) {
         try {
-            if (analysis != null && analysis.getStatus().equalsIgnoreCase("failed")) {
+            if (analysis != null && "failed".equalsIgnoreCase(analysis.getStatus())) {
                 log.error("Input status is failed. Aborting process.");
                 throw new Exception("Analysis failed: The background process reported a failure status.");
             }
@@ -139,7 +139,7 @@ public class FastApiService {
                     moodScores.put("surprise", analysis.getMood_scores().getSurprise());
 
                     List<String> mood_labels = moodScores.entrySet().stream()
-                            .filter(entry -> entry.getValue() >= CUT_OFF_MOOD_SCORE)
+                            .filter(entry -> entry.getValue() != null && entry.getValue() >= CUT_OFF_MOOD_SCORE)
                             .map(Map.Entry::getKey)
                             .toList();
                     saveDiaryEntry.setMood_labels(mood_labels);
@@ -186,6 +186,7 @@ public class FastApiService {
             saveDiaryEntry.setStatus(isAnalysisCompleted ? AudioStatus.completed : AudioStatus.failed);
             systemNotAiAnalysisDTO
                     .setStatus(isAnalysisCompleted ? AudioStatus.completed.toString() : AudioStatus.failed.toString());
+            systemNotAiAnalysisDTO.setIsGoalAdded(saveDiaryEntry.getIsGoalAdded());
 
             log.info("Updating DB for Entry {}", entryId);
             diaryRepository.save(saveDiaryEntry);

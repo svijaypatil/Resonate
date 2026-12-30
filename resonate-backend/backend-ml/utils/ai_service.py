@@ -128,7 +128,37 @@ async def get_goal(client: httpx.AsyncClient, text: str):
     return await send_payload_to_model(client, system_prompt,user_content, 0.2)
 
 MAX_RETRIES = 3
+REQUIRED_MOOD_KEYS = ("joy", "sadness", "anger", "fear", "surprise", "love", "calm")
+
+def _normalize_and_validate(key: str, value):
+    if value is None:
+        return None
+    if key in ("ai_summary", "reflections", "suggestions", "goals"):
+        if isinstance(value, list):
+            parts = [str(v).strip() for v in value if v is not None and str(v).strip()]
+            value = "; ".join(parts)
+        elif not isinstance(value, str):
+            value = str(value)
+        value = value.strip()
+        return value if value else None
+    if key == "tags":
+        if isinstance(value, list):
+            tags = [str(t).strip() for t in value if t is not None and str(t).strip()]
+            return tags if tags else None
+        return None
+    if key == "mood_scores":
+        if isinstance(value, dict) and all(
+            k in value and isinstance(value[k], (int, float)) for k in REQUIRED_MOOD_KEYS
+        ):
+            return {k: float(value[k]) for k in REQUIRED_MOOD_KEYS}
+        return None
+    return value
+
 async def get_combined_analysis(client, text, required_keys):
+    if not required_keys:
+        print("[AI SERVICE] All analysis fields already present; skipping LLM call.")
+        return [{}]
+
     keys = {
         "ai_summary": '"ai_summary": Concise summary of the text (keep it shorter then actual text).',
         "tags": ' "tags": Array of 3-5 keywords.',
@@ -137,10 +167,8 @@ async def get_combined_analysis(client, text, required_keys):
         "suggestions": '"suggestions": One actionable suggestion.',
         "goals": '"goals": Identify a specific objective or "None detected".'
     }
-    requiredAnalysis = f"""
-                        {'\n'.join(keys[key] for key in required_keys)}
-                    """
-    user_content = f"TEXT: '{text}'\nINSTRUCTIONS: Return ONLY the JSON object with requried keys only."
+    requiredAnalysis = "\n".join(keys[key] for key in required_keys)
+    user_content = f"TEXT: '{text}'\nINSTRUCTIONS: Return ONLY the JSON object with required keys only."
     
     accumulated_results = {}
     for attempt in range(MAX_RETRIES):
@@ -150,18 +178,18 @@ async def get_combined_analysis(client, text, required_keys):
                                 {requiredAnalysis}
                             """
             print("[AI SERVICE] Performing combined analysis...: Attempt:", attempt + 1)
-            results  = await send_payload_to_model(client, system_prompt,user_content, 0.2)
+            results = await send_payload_to_model(client, system_prompt, user_content, 0.2)
             if isinstance(results, dict):
-                accumulated_results.update(results)
-            isCompleted = True
-            requiredAnalysis = ""
-            for key in required_keys:
-                if key not in accumulated_results:
-                    requiredAnalysis += f"{keys[key]}\n"
-                    isCompleted  = False
-            if isCompleted:
+                for key in required_keys:
+                    if key in results:
+                        validated = _normalize_and_validate(key, results[key])
+                        if validated is not None:
+                            accumulated_results[key] = validated
+            missing_keys = [key for key in required_keys if key not in accumulated_results]
+            if not missing_keys:
                 print("Successfully")
                 return [accumulated_results]
+            requiredAnalysis = "\n".join(keys[key] for key in missing_keys)
         except Exception as e: 
             print(f"[AI SERVICE] Error while combined Analysis, reattempting: {e}")
     return [accumulated_results]
