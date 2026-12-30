@@ -1,12 +1,12 @@
 import React from 'react';
-import { confirmable, createConfirmation, ConfirmableProps } from 'react-confirm';
+import { confirmable, createConfirmation, ConfirmDialog } from 'react-confirm';
 
-export interface MyDialogProps extends ConfirmableProps {
-  show: boolean;
+export interface MyDialogOwnProps {
   message: string;
+  show?: boolean;
 }
 
-const MyDialog: React.FC<MyDialogProps> = ({ show, proceed, message }) => (
+const MyDialog: ConfirmDialog<MyDialogOwnProps, boolean> = ({ show, proceed, message }) => (
   <div
     role="dialog"
     aria-modal="true"
@@ -49,4 +49,4 @@ const MyDialog: React.FC<MyDialogProps> = ({ show, proceed, message }) => (
 
 
 
-export const confirm = createConfirmation(confirmable(MyDialog));
+export const confirm = createConfirmation<MyDialogOwnProps, boolean>(confirmable<MyDialogOwnProps, boolean>(MyDialog));
