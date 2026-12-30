@@ -1,0 +1,8 @@
+{$API_DOMAIN} {
+    # Block external access to internal ML webhook endpoint
+    @webhook path /api/webhooks/*
+    respond @webhook 403
+
+    # Reverse proxy REST API and STOMP/SockJS WebSockets to Spring Boot
+    reverse_proxy backend-spring:8080
+}

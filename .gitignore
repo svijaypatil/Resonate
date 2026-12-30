@@ -57,3 +57,8 @@ resonate-backend/Backend-ML/.env
 
 # Project Mangement
 TODO.md
+
+# Production deployment secrets
+deploy/.env
+deploy/ml.prod.env
+deploy/application.prod.yml

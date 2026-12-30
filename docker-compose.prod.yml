@@ -1,0 +1,42 @@
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      API_DOMAIN: ${API_DOMAIN}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - backend-spring
+
+  backend-spring:
+    build:
+      context: ./resonate-backend/backend-spring
+    restart: unless-stopped
+    environment:
+      JAVA_OPTS: "-Xms256m -Xmx512m"
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS}
+      FASTAPI_BASE_URL: "http://backend-ml:8000"
+    volumes:
+      - ./deploy/application.prod.yml:/app/config/application.yml:ro
+    depends_on:
+      - backend-ml
+
+  backend-ml:
+    build:
+      context: ./resonate-backend/backend-ml
+    restart: unless-stopped
+    env_file:
+      - ./deploy/ml.prod.env
+    environment:
+      USE_LOCAL_LLM: "false"
+      BACKEND_URL: "http://backend-spring:8080"
+
+volumes:
+  caddy_data:
+  caddy_config:
